@@ -1,0 +1,22 @@
+gymnasium==1.1.1
+# box2d-py==2.3.8
+swig==4.3.0
+ipython
+matplotlib
+matplotlib-inline
+numpy==1.26.4
+pandas
+# torch==2.3.0+cu118 -f https://download.pytorch.org/whl/torch_stable.html
+# torchvision==0.18.0+cu118 -f https://download.pytorch.org/whl/torch_stable.html
+tensorboard
+tensorboard-data-server
+tensorboardX
+highway-env
+pygame
+stable-baselines3==2.6.0
+torchviz
+graphviz
+seaborn
+carla==0.9.15
+pyyaml
+keyboard

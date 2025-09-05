@@ -1,0 +1,199 @@
+carla:
+  host: "localhost"
+  port: 2000
+  eval_port: 2000
+  town: "Town04"
+  fixed_delta_seconds: 0.05
+  substepping: true
+
+  map:
+    load_optimized: false
+    disable_layers: false
+
+  spectator:
+    follow: true
+    back: 8.0
+    height: 3.0
+    pitch: -10.0
+
+  sensors:
+    mode: "vector"          # vector | radar | lidar
+    radar:
+      horizontal_fov: 35
+      vertical_fov: 5
+      range: 80
+    lidar:
+      range: 80
+      channels: 32
+      rotation_frequency: 10
+      points_per_second: 20000
+
+  spawn_filter:
+    enabled: true
+    whitelist_road_ids: [266, 42, 50, 1174, 49, 902, 48, 775, 47, 1073, 46, 144, 45, 6, 41,
+                        1400, 1442, 1432, 1421, 1412, 40, 1185, 39, 1092, 38, 1601, 37, 761, 36, 862, 35, 43, 1076, 1101, 1194, 1595, 1594, 1161, 1162]
+    exclude_indices: [119, 120, 109, 52, 60, 114]   # 这些“可视化编号”的出生点将被剔除
+
+closures:
+  enabled: true
+  points:
+    - {x: 2.47, y: -300.31, z: 0.0, yaw: 208.65}
+  blueprint_candidates:
+    - 'static.prop.constructionbarrier'
+    - 'static.prop.trafficbarrier'
+    - 'static.prop.roadbarrier'
+    - 'static.prop.trafficwarning'
+    - 'static.prop.trafficcone01'
+
+ego:
+  # 重要：这里的 122 是“可视化编号(pre_pool 索引)”
+  spawn_index: 123
+  blueprint: "vehicle.tesla.model3"
+
+traffic:
+  tm_port: 8000
+  tm_eval_port: 8000
+  seed: 42
+  synchronous: true
+
+  # 新增：可控 NPC 数量逻辑
+  # 若 >= 可用出生点数 - 1，则用尽（为 Ego 留一个）；
+  # 若更小，则在可用出生点里随机抽取该数量生成。
+  vehicle_count: 120   # 例子：可按需调整；不填=用尽
+
+  behavior:
+    ignore_lights_percentage: 100
+    ignore_signs_percentage: 100
+    auto_lane_change: false
+    random_left_lanechange_percentage: 5.0
+    random_right_lanechange_percentage: 5.0
+    keep_right_rule_percentage: 0
+    distance_to_leading_vehicle: 2.5
+
+  speed:
+    min_kmh: 26
+    max_kmh: 39
+    min_kmh_ego: 20
+    max_kmh_ego: 80
+    control_mode: auto
+    policy_interval_ticks: 20
+    global_percentage_speed_difference: 0.0
+    override_speed_limit_kmh: 90  # fallback 相对模式下用作稳定限速
+
+  routes:
+    set_straight: true
+    straight_length: 100
+
+  blueprints:
+    exclude_two_wheelers: true
+    exclude_large: true
+    exclude_ids:
+      - 'vehicle.ford.ambulance'
+      - 'vehicle.carlamotors.firetruck'
+      - 'vehicle.carlamotors.european_hgv'
+      - 'vehicle.mitsubishi.fusorosa'
+      - 'vehicle.mercedes.sprinter'
+
+npc_supervisor:
+  enabled: true
+  teleport:
+    on_leave_whitelist: true
+    on_collision: true
+    cooldown_seconds: 2.0
+    use_lane_heading: true
+    occupancy_radius: 7.5
+    max_teleports_per_tick: 150
+
+control:
+  action:
+    type: "tm_highlevel"
+    tm_highlevel:
+      speed_step_kmh: 50.0
+      reapply_each_step: true
+
+train:
+  log_dir: "logs/"
+  timesteps: 500000  # was 200000
+  lr: 0.0002
+  batch_size: 32
+  buffer_size: 200000
+  learning_starts: 2000
+  train_freq: 1
+  gradient_steps: 4
+  gamma: 0.95
+  target_update_interval: 1000
+  exploration_fraction: 0.1
+  exploration_final_eps: 0.05
+  save_freq: 10000
+  max_steps: 1500
+  tb_log_name: "dqn_carla"
+  log_interval: 1000
+  policy_kwargs:
+    net_arch: [512, 512, 256]
+  vecnormalize:
+    enabled: true
+    norm_obs: true
+    norm_reward: true
+    clip_obs: 10.0
+    gamma: 0.99
+  eval:
+    enabled: false
+    eval_freq: 20000
+
+paths:
+  best_models: "models/best/"
+  vecnorm_stats: "models/vecnorm.pkl"
+
+eval:
+  episodes: 100
+  deterministic: true
+  render: true
+  max_steps: 5000   # 0.05s * 5000 = 250s
+
+episode_end:
+  end_on_collision: true
+  end_on_lane_invasion: true
+  end_on_leave_whitelist: true
+
+reward:
+  # 鼓励尽快起步
+  v_min_kmh: 0
+  v_max_kmh: 80
+  w_speed_linear: 10.0
+  w_speed_out_of_range: -0.05
+  v_low_kmh: 5
+  w_low_speed: -0.2
+
+  # 居中与对齐
+  sigma_center: 0.35
+  w_center: 0.6
+  w_yaw_align: 0.4
+
+  # 安全距离（线性惩罚）
+  front_safe_dist_m: 5.0
+  w_front_close: -0.08
+  rear_danger_dist: 5.0
+  w_rear_safe: -0.015
+
+  # 事件/偏好
+  overtake_bonus: 0.5
+  lane_invasion_pen: -8.0
+  collision_pen: -80.0
+  w_time: -0.0005
+  w_left_lane_pref: 0.08
+  lane_id_pref_max: 4
+
+debug:
+  strict_api: true
+  fail_on_version_mismatch: true
+  draw_spawn_indices: true
+  draw_spawn_indices_lifetime: 600.0
+  draw_spawn_indices_scale: 0.8
+  draw_ego_label: false
+
+warmup:
+  enabled: true
+  seconds: 1
+
+logging:
+  sb3_formats: ["stdout", "csv", "tensorboard"]

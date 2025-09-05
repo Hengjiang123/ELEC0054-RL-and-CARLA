@@ -1,0 +1,179 @@
+carla:
+  host: "localhost"
+  port: 2000           # 训练服
+  eval_port: 2002      # 评估服
+  town: "Town04"       # 可改为 "Town04_Opt"
+  fixed_delta_seconds: 0.05
+  substepping: true
+  only_highway: true
+
+  map:
+    load_optimized: false         # true => 强制载入 Town04_Opt
+    disable_layers: false         # true => 卸载建筑等图层以提速（大流量仿真时有用）
+
+  spectator:
+    follow: true
+    back: 8.0
+    height: 3.0
+    pitch: -10.0
+
+  sensors:
+    mode: "vector"                # "vector" | "radar" | "lidar"
+    radar:
+      horizontal_fov: 35
+      vertical_fov: 5
+      range: 80
+    lidar:
+      range: 80
+      channels: 32
+      rotation_frequency: 10
+      points_per_second: 20000
+
+  # 出生点过滤（推荐用“白名单路段 + 指定车道侧别/abs lane 约束”）
+  spawn_filter:
+    enabled: true
+    whitelist_road_ids: [266, 42, 50, 1174, 49, 902, 48, 775, 47, 1073, 46, 144, 45, 6, 41,
+                        1400, 1442, 1432, 1421, 1412, 40, 1185, 39, 1092, 38, 1601, 37, 761, 36, 862, 35, 43, 1076, 1101, 1194, 1595, 1594, 1161, 1162]
+    # lane_side: "positive"           # "positive" | "negative" | "any"
+    # allowed_abs_lane_ids: [1, 2, 3, 4]  # 空数组=不限制
+
+  # 封路/空气墙（坐标可继续沿用你之前的点位）
+  closures:
+    enabled: true
+    points:
+      - {x: 2.47, y: -300.31, z: 0.0, yaw: 208.65} # 唯一需要处理出口
+      # - {x: -16.5, y: -79.3, z: 0.0, yaw: 179.6}
+      # - {x: 62.7, y: 37.9, z: 11.0, yaw: 90.62}
+      # - {x: 397.5, y: 14.7, z: 0.0, yaw: 46.69}
+      # - {x: -104.7, y: 37.3, z: 9.0, yaw: 90.0}
+      # - {x: -15.7, y: 67.5, z: 0.0, yaw: 360.0}
+    blueprint_candidates:
+      - 'static.prop.constructionbarrier'
+      - 'static.prop.trafficbarrier'
+      - 'static.prop.roadbarrier'
+      - 'static.prop.trafficwarning'
+      - 'static.prop.trafficcone01'    # 兜底
+
+traffic:
+  tm_port: 8000
+  tm_eval_port: 8002
+  vehicle_count: 60
+  seed: 42
+  synchronous: true
+
+  # NPC 行为 & 路线（吸收脚本逻辑）
+  behavior:
+    ignore_lights_percentage: 100
+    ignore_signs_percentage: 100
+    auto_lane_change: false
+    random_left_lanechange_percentage: 0
+    random_right_lanechange_percentage: 0
+    keep_right_rule_percentage: 0
+    distance_to_leading_vehicle: 2.5
+
+  speed:
+    min_kmh: 60
+    max_kmh: 120
+    global_percentage_speed_difference: 50.0
+
+  routes:
+    set_straight: true
+    straight_length: 100           # 直行动作长度
+
+  blueprints:
+    exclude_two_wheelers: true
+    exclude_ids:
+      - 'vehicle.ford.ambulance'
+      - 'vehicle.carlamotors.firetruck'
+      - 'vehicle.carlamotors.european_hgv'
+      - 'vehicle.mitsubishi.fusorosa'
+      - 'vehicle.mercedes.sprinter'
+    whitelist: []                  # 可留空；若非空则只用这些 vehicle 蓝图
+
+npc_supervisor:
+  enabled: true
+  teleport:
+    on_leave_whitelist: true
+    on_collision: true
+    cooldown_seconds: 2.0
+    use_lane_heading: true
+    occupancy_radius: 7.5
+    max_teleports_per_tick: 150
+
+control:
+  action:
+    type: "discrete5"     # 目前支持: discrete5；后续可添加其他
+    discrete5:
+      throttle: 0.6
+      brake: 0.6
+      turn_throttle: 0.4
+      steer_angle: 0.3
+
+train:
+  log_dir: "logs/"
+  timesteps: 20000 # was 200000
+  lr: 0.0005
+  batch_size: 64
+  buffer_size: 50000
+  learning_starts: 1000
+  train_freq: 4
+  target_update_interval: 1000
+  exploration_fraction: 0.1
+  exploration_final_eps: 0.05
+  gamma: 0.99
+  save_freq: 10000
+  max_steps: 1500
+  tb_log_name: "dqn_carla"   # TensorBoard run 名称
+  log_interval: 1000         # SB3 内置表格日志频率（步数级），越小越频繁
+
+  vecnormalize:
+    enabled: true
+    norm_obs: true
+    norm_reward: true
+    clip_obs: 10.0
+    gamma: 0.99
+
+  eval:
+    enabled: false
+    eval_freq: 20000 # was 20000
+    episodes: 5
+    early_stop_reward: null
+    use_separate_server: true
+    allow_same_server_eval: false
+
+paths:
+  best_models: "models/best/"
+  vecnorm_stats: "models/vecnorm.pkl"
+
+eval:
+  episodes: 5
+  deterministic: true
+  render: true
+
+reward:
+  target_speed: 30.0
+  front_sat: 80.0
+  rear_danger_dist: 8.0
+  w_speed: 1.0
+  w_centering: -0.05
+  w_yaw: -0.05
+  w_front_dist: 0.02
+  w_rear_safe: -0.01
+  w_time: -0.001
+  overtake_bonus: 1.0
+  lane_invasion_pen: -2.0
+  collision_pen: -20.0
+
+debug:
+  strict_api: true              # 严格模式：缺失 API / 版本不匹配直接抛错；false 时只警告
+  fail_on_version_mismatch: true  # 服务器版本与客户端 Python API 主次版本不一致时抛错
+
+warmup:
+  enabled: true
+  seconds: 60                   # 预热时长（秒）
+  spawn_ego_after_warmup: true  # 先只跑 NPC，预热完成后再生成 Ego
+
+logging:
+  output_dir: logs/               # 日志根目录
+  sb3_formats: ["stdout", "csv", "tensorboard"]  # 一定要包含 "stdout"
+  log_interval: 1                 # 每多少次训练日志 dump 一次（越小越频繁）
